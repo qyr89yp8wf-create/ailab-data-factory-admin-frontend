@@ -4,7 +4,7 @@ import {
   Alert, App as AntApp, Avatar, Badge, Breadcrumb, Button, Card, Checkbox, Col, ConfigProvider, DatePicker,
   Descriptions, Divider, Drawer, Dropdown, Empty, Flex, Form, Input, InputNumber,
   Layout, Menu, Modal, Progress, Radio, Row, Segmented, Select, Space, Statistic,
-  Table, Tabs, Tag, Timeline, Tooltip, Typography, message
+  Tabs, Tag, Timeline, Tooltip, Typography, message
 } from 'antd';
 import {
   ApiOutlined, AppstoreOutlined, AuditOutlined, BarChartOutlined,
@@ -19,6 +19,14 @@ import zhCN from 'antd/locale/zh_CN';
 import { INITIAL_KEYS, KeyEditor, PROVIDERS, ProviderMark } from './ApiKeysManager';
 import { formatDateTime, nowDateTime } from './timeUtils';
 import './admin-styles.css';
+import ConversationRecordsPage from './ConversationRecordsPage';
+import Table from './AdminTable';
+import UnifiedUsers from './UnifiedUsers';
+import UnifiedOperationLogs from './UnifiedOperationLogs';
+import { interactionRecords } from './interactionRecords';
+import MultimodalTaskLogs from './MultimodalTaskLogs';
+import MultimodalResources from './MultimodalResources';
+import MultimodalAdminPage from './MultimodalAdminPage';
 
 const { Header, Sider, Content } = Layout;
 const { Title, Text, Paragraph } = Typography;
@@ -41,6 +49,9 @@ const PRODUCT_DEFINITIONS = {
   },
   data_intelligence: {
     key: 'data_intelligence', name: '数据智能分析工具', moduleLabel: '业务模块',
+    taskLogsLabel: '用户对话记录',
+    taskLogsDescription: '记录数据智能分析工具的用户对话过程',
+    taskLogDetailLabel: '用户对话详情',
     runtimeModules: ['分析工作台', '报告管理', '知识资产管理', '资源接入', '检索管理', '模型管理', '运行管理'],
     runtimeTaskTypes: ['数据分析', '报告生成', '资源同步', '检索构建', '模型调用'],
     permissions: [
@@ -55,6 +66,9 @@ const PRODUCT_DEFINITIONS = {
   },
   spatial_multimodal: {
     key: 'spatial_multimodal', name: '空间计算与多模态交互工具', moduleLabel: '业务模块',
+    taskLogsLabel: '飞行任务日志',
+    taskLogsDescription: '记录空间计算与多模态交互工具的飞行任务执行过程',
+    taskLogDetailLabel: '飞行任务详情',
     runtimeModules: ['移动端', '同步数据', '任务数据', '数据分析'],
     runtimeTaskTypes: ['数据同步', '空间计算', '多模态分析', '结果发布'],
     permissions: [
@@ -66,17 +80,25 @@ const PRODUCT_DEFINITIONS = {
   },
   intelligent_assistant: {
     key: 'intelligent_assistant', name: '智能助手与交互工具', moduleLabel: '业务模块',
-    runtimeModules: ['智能交互', '模型路由', '设备管理'],
-    runtimeTaskTypes: ['交互执行', '路由调度', '设备同步'],
+    supportsTaskLogs: false,
+    runtimeModules: ['组件工作台', '风格主题', '模型接入', '模型画像', '路由策略', '联合调试', '交互数据分析', '路由数据分析', '产品与接入'],
+    runtimeTaskTypes: ['交互执行', '路由调度', '联合调试'],
     permissions: [
-      { value: 'intelligent_interaction', label: '智能交互', description: '使用智能助手及其多轮交互能力。' },
-      { value: 'model_routing', label: '模型路由', description: '查看和配置模型路由及调度策略。' },
-      { value: 'device_management', label: '设备管理', description: '查看、接入和管理交互设备。' },
+      { value: 'home', label: '首页', group: '基础功能', description: '查看智能交互平台首页。' },
+      { value: 'component_workspace', label: '组件工作台', group: '智能交互', description: '创建、编辑和管理交互组件。' },
+      { value: 'style_themes', label: '风格主题', group: '智能交互', description: '配置、导入和管理组件风格主题。' },
+      { value: 'model_access', label: '模型接入', group: '模型路由', description: '接入和管理可用模型服务。' },
+      { value: 'model_profiles', label: '模型画像', group: '模型路由', description: '查看和维护模型能力画像。' },
+      { value: 'routing_policies', label: '路由策略', group: '模型路由', description: '配置和管理模型路由策略。' },
+      { value: 'joint_debugging', label: '联合调试', group: '调试与分析', description: '执行交互组件与模型路由的联合调试。' },
+      { value: 'interaction_analytics', label: '交互数据分析', group: '调试与分析', description: '查看和分析交互数据。' },
+      { value: 'routing_analytics', label: '路由数据分析', group: '调试与分析', description: '查看和分析模型路由数据。' },
+      { value: 'product_access', label: '产品与接入', group: '产品与接入', description: '管理产品配置及接入信息。' },
     ],
   },
   multimodal_tools: {
-    key: 'multimodal_tools', name: '多模态工具', moduleLabel: '业务模块',
-    runtimeModules: ['多模态任务'], runtimeTaskTypes: ['多模态处理'], permissions: [],
+    key: 'multimodal_tools', name: '多模态工具', moduleLabel: '业务模块', taskLogsLabel: '任务操作日志',
+    runtimeModules: ['多模态任务'], runtimeTaskTypes: ['多模态处理'], permissions: [{value:'c',label:'对话生图',description:'使用对话生图功能。'},{value:'w',label:'在线工作流',description:'使用在线工作流功能。'},{value:'l',label:'LoRA训练',description:'使用LoRA训练功能。'}],
   },
 };
 const DEFAULT_PRODUCT_KEY = 'data_factory';
@@ -197,42 +219,6 @@ function PageHeader({ title, description, actions }) {
   return <Flex justify="space-between" align="flex-start" className="page-header"><div><Title level={3}>{title}</Title><Text type="secondary">{description}</Text></div><Space>{actions}</Space></Flex>;
 }
 
-/* ─── Operation Logs ───────────────────────────────────────────── */
-function OperationLogsPage({ product }) {
-  const [timeRange, setTimeRange] = useState('all');
-  const [actionFilter, setActionFilter] = useState('all');
-  const [query, setQuery] = useState('');
-  const [detail, setDetail] = useState(null);
-  const operationJson = record => JSON.stringify({schema_version:'operation-log/v1',product_key:product.key,product_name:product.name,operation_id:`OPLOG-${String(record.id).padStart(6,'0')}`,...record,time:formatDateTime(record.time),updated_at:formatDateTime(record.time)},null,2);
-  const copyOperationJson = async () => { await navigator.clipboard.writeText(operationJson(detail)); message.success('JSON 已复制'); };
-  const productLogs = useMemo(() => operationLogsForProduct(product), [product]);
-  const filtered = useMemo(() => productLogs.filter(log =>
-    (actionFilter === 'all' || log.actionType === actionFilter) &&
-    (!query || log.user.includes(query) || log.detail.includes(query) || log.target.includes(query))
-  ), [actionFilter, productLogs, query]);
-  const columns = [
-    { title: 'Operation ID', dataIndex: 'id', width: 150, render: value => <Text copyable>{`OPLOG-${String(value).padStart(6,'0')}`}</Text> },
-    { title: '用户', dataIndex: 'user', width: 130, render: (v, r) => <div className="user-cell"><Avatar size={28}>{r.avatar}</Avatar><Text>{v}</Text></div> },
-    { title: '操作类型', dataIndex: 'actionType', width: 120, render: v => <Tag color={actionTypeColors[v]}>{v}</Tag> },
-    { title: '操作对象', dataIndex: 'target', width: 220, render: v => <Text>{v}</Text> },
-    { title: 'IP 地址', dataIndex: 'ip', width: 130 },
-    { title: '结果', dataIndex: 'result', width: 90, render: v => <Tag color={v === '成功' ? 'green' : 'red'}>{v}</Tag> },
-    { title: '更新时间', dataIndex: 'time', width: 185, render:formatDateTime, sorter: (a, b) => a.time.localeCompare(b.time) },
-    { title: '操作', fixed: 'right', width: 80, render: (_, record) => <Button type="link" size="small" onClick={() => setDetail(record)}>详情</Button> },
-  ];
-  return <>
-    <PageHeader title="用户操作日志" description={`记录所有用户在${product.name}中的操作行为`}/>
-    <Card className="main-card" styles={{ body: { padding: 0 } }}>
-      <Flex justify="space-between" align="center" className="toolbar"><Space>
-        <Select value={timeRange} onChange={setTimeRange} style={{ width: 140 }} options={[{ label: '全部时间', value: 'all' }, { label: '今天', value: 'today' }, { label: '最近 7 天', value: '7d' }, { label: '最近 30 天', value: '30d' }]} />
-        <Select value={actionFilter} onChange={setActionFilter} style={{ width: 150 }} options={[{ label: '全部操作类型', value: 'all' }, ...Object.keys(actionTypeColors).map(k => ({ label: k, value: k }))]} />
-      </Space><Input allowClear prefix={<SearchOutlined/>} placeholder="搜索用户、对象或详情" value={query} onChange={e => setQuery(e.target.value)} style={{ width: 280 }} /></Flex>
-      <Table rowKey="id" columns={columns} dataSource={filtered} pagination={{ pageSize: 10, showTotal: t => `共 ${t} 条` }} scroll={{ x: 1090 }} />
-    </Card>
-    <Drawer title="用户操作日志详情" size={720} open={!!detail} onClose={() => setDetail(null)} extra={<Button onClick={copyOperationJson}>复制 JSON</Button>}>{detail&&<pre className="admin-json-code"><code>{operationJson(detail)}</code></pre>}</Drawer>
-  </>;
-}
-
 /* ─── Task Execution Logs ──────────────────────────────────────── */
 function TaskLogsPage({ product }) {
   const [statusFilter, setStatusFilter] = useState('all');
@@ -247,7 +233,7 @@ function TaskLogsPage({ product }) {
     setQuery('');
     setDetail(null);
   }, [product.key]);
-  const taskJson = record => JSON.stringify({schema_version:'task-execution-log/v1',product_key:product.key,product_name:product.name,...record,startTime:formatDateTime(record.startTime),updatedAt:record.updatedAt?formatDateTime(record.updatedAt):undefined,updated_at:formatDateTime(record.updatedAt||record.startTime)},null,2);
+  const taskJson = record => JSON.stringify({schema_version:'task-execution-log/v1',product_key:product.key,product_name:product.name,...record,startTime:formatDateTime(record.startTime),updatedAt:record.updatedAt?formatDateTime(record.updatedAt):undefined,updated_at:record.updatedAt?formatDateTime(record.updatedAt):null},null,2);
   const copyTaskJson = async () => { await navigator.clipboard.writeText(taskJson(detail)); message.success('JSON 已复制'); };
   const productLogs = useMemo(() => taskLogsForProduct(product), [product]);
   const moduleOptions = useMemo(() => ['全部', ...new Set(productLogs.map(item => item.modality))], [productLogs]);
@@ -264,141 +250,21 @@ function TaskLogsPage({ product }) {
     { title: product.moduleLabel, dataIndex: 'modality', width: 140, render: v => <Tag color={modalityColor[v] || 'blue'}>{v}</Tag> },
     { title: '任务类型', dataIndex: 'taskType', width: 130, render: v => <Tag color={v === '数据生成' ? 'blue' : 'purple'}>{v}</Tag> },
     { title: '状态', dataIndex: 'status', width: 100, render: v => <Badge status={statusMap[v]} text={v}/> },
-    { title: '更新时间', width: 185, render: (_, record) => formatDateTime(record.updatedAt || record.startTime) },
+    { title: '开始时间', dataIndex: 'startTime', width: 185, render: formatDateTime },
+    { title: '更新时间', dataIndex: 'updatedAt', width: 185, render: value => value ? formatDateTime(value) : '—' },
     { title: '操作', fixed: 'right', width: 80, render: (_, r) => <Button type="link" size="small" onClick={() => setDetail(r)}>详情</Button> },
   ];
   return <>
-    <PageHeader title="任务执行日志" description={`记录${product.name}全部任务的执行过程`}/>
+    <PageHeader title={product.taskLogsLabel || '任务执行日志'} description={product.taskLogsDescription || `记录${product.name}全部任务的执行过程`}/>
     <Card className="main-card" styles={{ body: { padding: 0 } }}>
       <Flex justify="space-between" align="center" className="toolbar"><Space>
         <Select value={statusFilter} onChange={setStatusFilter} style={{ width: 130 }} options={[{ label: '全部状态', value: 'all' }, { label: '运行中', value: '运行中' }, { label: '已完成', value: '已完成' }, { label: '失败', value: '失败' }, { label: '排队中', value: '排队中' }]} />
         <Select value={modalityFilter} onChange={setModalityFilter} style={{width:160}} options={moduleOptions.map(value=>({label:value==='全部'?`全部${product.moduleLabel}`:value,value}))}/>
         <Select value={taskTypeFilter} onChange={setTaskTypeFilter} style={{width:170}} options={taskTypeOptions.map(value=>({label:value==='全部'?'全部任务类型':value,value}))}/>
-      </Space><Input allowClear prefix={<SearchOutlined/>} placeholder="搜索任务名称、ID 或用户" value={query} onChange={e => setQuery(e.target.value)} style={{ width: 260 }} /></Flex>
-      <Table rowKey="id" columns={columns} dataSource={filtered} pagination={{ pageSize: 10, showTotal: t => `共 ${t} 条` }} scroll={{ x: 1000 }} />
+      <Button onClick={()=>{setStatusFilter('all');setModalityFilter('全部');setTaskTypeFilter('全部');setQuery('');}}>重置</Button></Space><Input allowClear prefix={<SearchOutlined/>} placeholder="搜索任务名称、ID 或用户" value={query} onChange={e => setQuery(e.target.value)} style={{ width: 260 }} /></Flex>
+      <Table resetKey={`${query}|${statusFilter}|${modalityFilter}|${taskTypeFilter}`} rowKey="id" columns={columns} dataSource={filtered} pagination={{ pageSize: 10, showTotal: t => `共 ${t} 条` }} scroll={{ x: 1000 }} />
     </Card>
-    <Drawer title="任务执行详情" size={720} open={!!detail} onClose={() => setDetail(null)} extra={<Button onClick={copyTaskJson}>复制 JSON</Button>}>{detail&&<pre className="admin-json-code"><code>{taskJson(detail)}</code></pre>}</Drawer>
-  </>;
-}
-
-/* ─── User Management ──────────────────────────────────────────── */
-function UserManagementPage({ product, productKey }) {
-  const [users, setUsers] = useState(()=>mockUsers.map(user=>({
-    ...user,
-    role: user.role === '只读用户' ? '普通用户' : user.role,
-    productPermissions: user.productPermissions || defaultProductPermissions(),
-    created: formatDateTime(user.created),
-    lastActive: formatDateTime(user.lastActive),
-  })));
-  const [query, setQuery] = useState('');
-  const [editingUser, setEditingUser] = useState(null);
-  const [editorOpen, setEditorOpen] = useState(false);
-  const [form] = Form.useForm();
-  const editingRole = Form.useWatch('role', form);
-  const selectedMenuPermissions = Form.useWatch('menuPermissions', form) || [];
-  const permissionOptions = product.permissions;
-  const canEnableTemplateCenter = productKey !== DEFAULT_PRODUCT_KEY || TASK_MENU_PERMISSION_KEYS.every(key => selectedMenuPermissions.includes(key));
-
-  useEffect(() => {
-    setEditingUser(null);
-    setEditorOpen(false);
-    form.resetFields();
-  }, [form, productKey]);
-
-  const filtered = useMemo(() => users.filter(u =>
-    !query || u.name.includes(query) || u.email.includes(query)
-  ), [users, query]);
-
-  const openCreate = () => {
-    setEditingUser(null);
-    form.setFieldsValue({ name: '', email: '', role: '普通用户', menuPermissions: permissionOptions.map(item => item.value) });
-    setEditorOpen(true);
-  };
-  const openEdit = user => {
-    setEditingUser(user);
-    form.setFieldsValue({
-      ...user,
-      role: user.role === '只读用户' ? '普通用户' : user.role,
-      menuPermissions: user.productPermissions?.[productKey] || permissionOptions.map(item => item.value),
-    });
-    setEditorOpen(true);
-  };
-  const handleMenuPermissionsChange = permissions => {
-    const nextPermissions = productKey !== DEFAULT_PRODUCT_KEY || TASK_MENU_PERMISSION_KEYS.every(key => permissions.includes(key))
-      ? permissions
-      : permissions.filter(key => key !== 'template_center');
-    form.setFieldValue('menuPermissions', nextPermissions);
-  };
-  const saveUser = async () => {
-    try {
-      const values = await form.validateFields();
-      const { menuPermissions = [], ...profileValues } = values;
-      if (editingUser) {
-        setUsers(items => items.map(u => u.id === editingUser.id ? {
-          ...u,
-          ...profileValues,
-          productPermissions: { ...u.productPermissions, [productKey]: menuPermissions },
-        } : u));
-        message.success('用户信息已更新');
-      } else {
-        setUsers(items => [{
-          ...profileValues,
-          id: `U${String(items.length + 1).padStart(3, '0')}`,
-          status: '正常',
-          taskCount: 0,
-          created: nowDateTime(),
-          productPermissions: { ...defaultProductPermissions(), [productKey]: menuPermissions },
-        }, ...items]);
-        message.success('新用户已创建');
-      }
-      setEditorOpen(false);
-    } catch { message.warning('请检查必填项'); }
-  };
-  const deleteUser = user => Modal.confirm({
-    title: `删除用户“${user.name}”？`, content: '删除后该用户将从用户列表中移除，此操作不可恢复。',
-    okText: '确认删除', okType: 'danger', cancelText: '取消',
-    onOk: () => { setUsers(items => items.filter(item => item.id !== user.id)); message.success('用户已删除'); },
-  });
-
-  const columns = [
-    { title: '用户', dataIndex: 'name', width: 200, render: (v, r) => <div className="user-cell"><Avatar size={36} style={{ background: '#1677ff' }}>{v.slice(0, 2).toUpperCase()}</Avatar><div className="user-cell-info"><Text strong>{v}</Text><span className="user-cell-email">{r.email}</span></div></div> },
-    { title: '角色', dataIndex: 'role', width: 110, render: v => <Tag color={v === '管理员' ? 'purple' : 'blue'}>{v}</Tag> },
-    { title: '创建时间', dataIndex: 'created', width: 185, render:formatDateTime },
-    { title: '操作', fixed: 'right', width: 120, render: (_, r) => <Space size={0}>
-      <Button type="link" size="small" onClick={() => openEdit(r)}>编辑</Button>
-      <Button type="link" size="small" danger onClick={() => deleteUser(r)}>删除</Button>
-    </Space> },
-  ];
-
-  return <>
-    <PageHeader title="用户管理" description={`管理用户在${product.name}中的角色和菜单访问权限`} actions={<Button type="primary" icon={<PlusOutlined/>} onClick={openCreate}>新建用户</Button>}/>
-    <Card className="main-card" styles={{ body: { padding: 0 } }}>
-      <Flex justify="flex-end" align="center" className="toolbar"><Input allowClear prefix={<SearchOutlined/>} placeholder="搜索用户名或邮箱" value={query} onChange={e => setQuery(e.target.value)} style={{ width: 280 }} /></Flex>
-      <Table rowKey="id" columns={columns} dataSource={filtered} pagination={{ pageSize: 8, showTotal: t => `共 ${t} 条` }} scroll={{ x: 620 }} />
-    </Card>
-
-    {/* Create / Edit user modal */}
-    <Modal title={editingUser ? '编辑用户' : '新建用户'} width={680} open={editorOpen} onCancel={() => setEditorOpen(false)} onOk={saveUser} okText="保存" cancelText="取消" destroyOnHidden>
-      <Form form={form} layout="vertical" initialValues={{ role: '普通用户' }}>
-        <Row gutter={16}>
-          <Col span={12}><Form.Item name="name" label="用户名" rules={[{ required: true }]}><Input disabled={Boolean(editingUser)} placeholder="英文或拼音"/></Form.Item></Col>
-          <Col span={12}><Form.Item name="email" label="邮箱" rules={[{ required: true, type: 'email' }]}><Input disabled={Boolean(editingUser)} placeholder="name@company.com"/></Form.Item></Col>
-        </Row>
-        <Form.Item name="role" label="角色" rules={[{ required: true }]}><Select options={[{ label: '管理员', value: '管理员' }, { label: '普通用户', value: '普通用户' }]}/></Form.Item>
-        {editingRole === '普通用户' && <Form.Item name="menuPermissions" label={`${product.name}菜单访问权限`}>
-          {permissionOptions.length ? <Checkbox.Group className="admin-menu-permission-group" onChange={handleMenuPermissionsChange}>
-              <Row gutter={[12, 12]}>
-                {permissionOptions.map(option => <Col span={option.fullWidth ? 24 : 12} key={option.value}>
-                  <div className={`admin-menu-permission-item${option.fullWidth ? ' admin-menu-permission-template' : ''}`}>
-                    <Checkbox value={option.value} disabled={option.value === 'template_center' && !canEnableTemplateCenter}>{option.label}</Checkbox>
-                    <Text type="secondary">{option.description}</Text>
-                  </div>
-                </Col>)}
-              </Row>
-            </Checkbox.Group> : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="该产品暂未配置可授权菜单"/>}
-        </Form.Item>}
-      </Form>
-    </Modal>
+    <Drawer title={product.taskLogDetailLabel || '任务执行详情'} size={720} open={!!detail} onClose={() => setDetail(null)} extra={<Button onClick={copyTaskJson}>复制 JSON</Button>}>{detail&&<Descriptions bordered size="small" column={1} items={[['任务名称',detail.name],['任务ID',detail.id],['所属用户',detail.owner],[product.moduleLabel,detail.modality],['任务类型',detail.taskType],['状态',detail.status],['开始时间',formatDateTime(detail.startTime)],['更新时间',detail.updatedAt?formatDateTime(detail.updatedAt):'—'],['当前阶段',detail.currentStage],['耗时',detail.duration]].map(([label,value])=>({key:label,label,children:value||'—'}))}/>}</Drawer>
   </>;
 }
 
@@ -495,32 +361,43 @@ function AdminApp() {
   const [view, setView] = useState('logs-operation');
   const [productKey, setProductKey] = useState(DEFAULT_PRODUCT_KEY);
   const product = PRODUCT_DEFINITIONS[productKey];
+  const supportsTaskLogs = product.supportsTaskLogs !== false;
+  const multimodal = productKey === 'multimodal_tools';
+  const multimodalViews = ['mm-res', 'mm-api'];
+  const activeView = !multimodal && multimodalViews.includes(view) ? 'logs-operation' : !supportsTaskLogs && view === 'logs-task' ? 'logs-operation' : view;
+
+  useEffect(() => {
+    if (!supportsTaskLogs && view === 'logs-task') setView('logs-operation');
+  }, [supportsTaskLogs, view]);
 
   useEffect(() => {
     document.title = `后台管理系统 · ${product.name}`;
   }, [product.name]);
 
   const menuItems = [
+    ...(multimodal ? [{ key: 'mm-res', icon: <AppstoreOutlined/>, label: '官方资源管理' }, { key: 'mm-api', icon: <ApiOutlined/>, label: 'API 配置管理' }] : []),
     { key: 'logs', icon: <FileSearchOutlined/>, label: '日志中心', children: [
       { key: 'logs-operation', icon: <FileTextOutlined/>, label: '用户操作日志' },
-      { key: 'logs-task', icon: <PlayCircleOutlined/>, label: '任务执行日志' },
+      ...(supportsTaskLogs ? [{ key: 'logs-task', icon: <PlayCircleOutlined/>, label: product.taskLogsLabel || '任务执行日志' }] : []),
     ]},
     { key: 'users', icon: <TeamOutlined/>, label: '用户管理' },
   ];
 
-  const nameMap = { 'logs-operation': '用户操作日志', 'logs-task': '任务执行日志', users: '用户管理' };
+  const nameMap = { 'mm-res': '官方资源管理', 'mm-api': 'API 配置管理', 'logs-operation': '用户操作日志', 'logs-task': product.taskLogsLabel || '任务执行日志', users: '用户管理' };
   const parentMap = { 'logs-operation': '日志中心', 'logs-task': '日志中心' };
 
   const breadcrumbItems = [{ title: '后台管理系统', onClick: () => setView('logs-operation') }, { title: product.name }];
-  if (parentMap[view]) breadcrumbItems.push({ title: parentMap[view] });
-  if (nameMap[view]) breadcrumbItems.push({ title: nameMap[view] });
+  if (parentMap[activeView]) breadcrumbItems.push({ title: parentMap[activeView] });
+  if (nameMap[activeView]) breadcrumbItems.push({ title: nameMap[activeView] });
 
   const renderPage = () => {
-    switch (view) {
-      case 'logs-operation': return <OperationLogsPage product={product}/>;
-      case 'logs-task': return <TaskLogsPage product={product}/>;
-      case 'users': return <UserManagementPage product={product} productKey={productKey}/>;
-      default: return <OperationLogsPage product={product}/>;
+    switch (activeView) {
+      case 'logs-operation': return <UnifiedOperationLogs key={productKey} product={product} records={productKey === 'intelligent_assistant' ? interactionRecords : operationLogsForProduct(product)}/>;
+      case 'logs-task': return productKey === 'multimodal_tools' ? <MultimodalTaskLogs/> : productKey === 'data_intelligence' ? <ConversationRecordsPage/> : <TaskLogsPage key={productKey} product={product}/>;
+      case 'users': return <UnifiedUsers key={productKey} product={product} seeds={mockUsers}/>;
+      case 'mm-res': return <MultimodalResources/>;
+      case 'mm-api': return null;
+      default: return <UnifiedOperationLogs key={productKey} product={product} records={operationLogsForProduct(product)}/>;
     }
   };
   const handleAdminMenuClick = ({key}) => {
@@ -537,12 +414,13 @@ function AdminApp() {
     <AntApp><Layout className="app-layout">
       <Sider width={224} theme="dark" className="app-sider">
         <div className="brand"><Avatar shape="square" size={36} className="brand-logo">管</Avatar><div className="brand-name">后台管理系统</div></div>
-        <Menu className="admin-main-menu" theme="dark" mode="inline" defaultOpenKeys={['logs']} selectedKeys={[view]} items={menuItems} onClick={({ key }) => setView(key)}/>
+        <div className="sidebar-product-switch"><Text>当前产品</Text><ConfigProvider theme={{ token: { colorBgContainer: '#001529', colorBgElevated: '#001529', colorText: 'rgba(255,255,255,.9)', colorTextPlaceholder: 'rgba(255,255,255,.5)', colorTextQuaternary: 'rgba(255,255,255,.65)', colorBorder: '#294154' }, components: { Select: { selectorBg: '#001529', optionActiveBg: '#102c44', optionSelectedBg: '#1677ff', optionSelectedColor: '#fff', activeBorderColor: '#1677ff', hoverBorderColor: '#4096ff', activeOutlineColor: 'rgba(22,119,255,.2)' } } }}><Select aria-label="当前产品" popupMatchSelectWidth={300} value={productKey} options={PRODUCT_OPTIONS} onChange={key => { setProductKey(key); setView(key === 'multimodal_tools' ? 'mm-res' : 'logs-operation'); }}/></ConfigProvider></div>
+        <Menu className="admin-main-menu" theme="dark" mode="inline" defaultOpenKeys={['logs']} selectedKeys={[activeView]} items={menuItems} onClick={({ key }) => setView(key)}/>
         <Dropdown trigger={['click']} placement="topLeft" menu={{items:[{key:'profile',label:'管理员信息'},{key:'logout',label:'退出登录'}],onClick:handleAdminMenuClick}}><div className="sidebar-user"><Avatar size={32} style={{background:'#722ed1'}}>AD</Avatar><div className="sidebar-user-text"><Text>{ADMIN_USER}</Text><span>管理员</span></div><DownOutlined/></div></Dropdown>
       </Sider>
       <Layout>
-        <Header className="app-header"><Flex align="center" justify="space-between" className="admin-header-content"><Space><Button type="text" icon={<MenuFoldOutlined/>}/><Breadcrumb items={breadcrumbItems}/></Space><Space size={10}><Text type="secondary">当前产品</Text><Select className="admin-product-switch" value={productKey} options={PRODUCT_OPTIONS} onChange={setProductKey}/></Space></Flex></Header>
-        <Content className="app-content">{renderPage()}</Content>
+        <Header className="app-header"><Flex align="center" justify="space-between" className="admin-header-content"><Space><Button type="text" icon={<MenuFoldOutlined/>}/><Breadcrumb items={breadcrumbItems}/></Space></Flex></Header>
+        <Content className="app-content">{multimodal && <MultimodalAdminPage view={activeView}/>}<div>{renderPage()}</div></Content>
       </Layout>
     </Layout></AntApp>
   </ConfigProvider>;

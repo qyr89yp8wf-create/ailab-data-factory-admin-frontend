@@ -1,6 +1,6 @@
 {
-  "name": "multi-product-admin-portal-v4",
-  "version": "0.4.0",
+  "name": "multi-product-admin-portal",
+  "version": "5.0.0",
   "private": true,
   "type": "module",
   "scripts": {
