@@ -23,16 +23,18 @@ import ConversationRecordsPage from './ConversationRecordsPage';
 import Table from './AdminTable';
 import UnifiedUsers from './UnifiedUsers';
 import UnifiedOperationLogs from './UnifiedOperationLogs';
-import { interactionRecords } from './interactionRecords';
+import { interactionRecords, assistantChatRecords } from './interactionRecords';
 import MultimodalTaskLogs from './MultimodalTaskLogs';
 import MultimodalResources from './MultimodalResources';
 import MultimodalAdminPage from './MultimodalAdminPage';
+import { securityExerciseProduct, securityOperationLogs, securityTaskLogs } from './securityExerciseData';
 
 const { Header, Sider, Content } = Layout;
 const { Title, Text, Paragraph } = Typography;
 const ADMIN_USER = 'admin';
 const TASK_MENU_PERMISSION_KEYS = ['task_document_image', 'task_conversation', 'task_timeseries'];
 const PRODUCT_DEFINITIONS = {
+  security_exercise: securityExerciseProduct,
   data_factory: {
     key: 'data_factory', name: '数据合成工具', moduleLabel: '数据类型',
     runtimeModules: ['文档图像', '对话文本', '时序数据'],
@@ -79,7 +81,7 @@ const PRODUCT_DEFINITIONS = {
     ],
   },
   intelligent_assistant: {
-    key: 'intelligent_assistant', name: '智能助手与交互工具', moduleLabel: '业务模块',
+    key: 'intelligent_assistant', name: '智能助手 · 研发配置端', moduleLabel: '业务模块',
     supportsTaskLogs: false,
     runtimeModules: ['组件工作台', '风格主题', '模型接入', '模型画像', '路由策略', '联合调试', '交互数据分析', '路由数据分析', '产品与接入'],
     runtimeTaskTypes: ['交互执行', '路由调度', '联合调试'],
@@ -94,6 +96,16 @@ const PRODUCT_DEFINITIONS = {
       { value: 'interaction_analytics', label: '交互数据分析', group: '调试与分析', description: '查看和分析交互数据。' },
       { value: 'routing_analytics', label: '路由数据分析', group: '调试与分析', description: '查看和分析模型路由数据。' },
       { value: 'product_access', label: '产品与接入', group: '产品与接入', description: '管理产品配置及接入信息。' },
+    ],
+  },
+  intelligent_assistant_chat: {
+    key: 'intelligent_assistant_chat', name: '智能助手 · 用户对话端', moduleLabel: '业务模块',
+    supportsTaskLogs: false,
+    runtimeModules: ['在线对话', '历史会话', '账号'],
+    runtimeTaskTypes: ['发送消息', '交互组件提交'],
+    permissions: [
+      { value: 'chat', label: '在线对话', description: '发起对话、发送消息、选择回答模式并使用交互组件。' },
+      { value: 'chat_history', label: '历史会话', description: '查看、搜索、重命名、置顶、删除和导出自己的历史会话。' },
     ],
   },
   multimodal_tools: {
@@ -141,7 +153,7 @@ const mockOperationLogs = [
   { id: 18, time: '2026-08-26 10:15:44', user: 'feidongni', avatar: 'FD', actionType: '用户管理', target: '用户 zhaoliu', detail: '将 zhaoliu 角色从普通用户变更为只读用户', ip: '10.20.1.12', result: '成功' },
 ];
 
-const statusMap = { 运行中: 'processing', 已完成: 'success', 失败: 'error', 排队中: 'warning' };
+const statusMap = { 进行中: 'processing', 已终止: 'default', 异常: 'error', 运行中: 'processing', 已完成: 'success', 失败: 'error', 排队中: 'warning' };
 const modalityColor = { 文档图像: 'blue', 对话文本: 'geekblue', 时序数据: 'green' };
 const mockTaskLogs = [
   { key: '1', id: 'TASK-20260827-0051', name: '物流运单批量生成 V4', owner: 'feidongni', modality: '文档图像', taskType: '数据生成', status: '运行中', progress: 45, startTime: '2026-08-27 10:12:00', duration: '18 分钟', stages: ['生成', '增强'], currentStage: '图像增强中' },
@@ -157,6 +169,7 @@ const mockTaskLogs = [
 ];
 
 function operationLogsForProduct(product) {
+  if (product.key === 'security_exercise') return securityOperationLogs;
   if (product.key === DEFAULT_PRODUCT_KEY) return mockOperationLogs;
   return mockOperationLogs.map((record, index) => {
     const moduleName = product.runtimeModules[index % product.runtimeModules.length];
@@ -169,6 +182,7 @@ function operationLogsForProduct(product) {
 }
 
 function taskLogsForProduct(product) {
+  if (product.key === 'security_exercise') return securityTaskLogs;
   if (product.key === DEFAULT_PRODUCT_KEY) return mockTaskLogs;
   return mockTaskLogs.map((record, index) => {
     const moduleName = product.runtimeModules[index % product.runtimeModules.length];
@@ -247,7 +261,7 @@ function TaskLogsPage({ product }) {
   const columns = [
     { title: '任务名称 / ID', dataIndex: 'name', width: 250, render: (v, r) => <div><Button type="link" className="name-link" onClick={() => setDetail(r)}>{v}</Button><div className="muted-id">{r.id}</div></div> },
     { title: '所属用户', dataIndex: 'owner', width: 120, render: v => <Text>{v}</Text> },
-    { title: product.moduleLabel, dataIndex: 'modality', width: 140, render: v => <Tag color={modalityColor[v] || 'blue'}>{v}</Tag> },
+    ...(!product.hideTaskModule ? [{ title: product.moduleLabel, dataIndex: 'modality', width: 140, render: v => <Tag color={modalityColor[v] || 'blue'}>{v}</Tag> }] : []),
     { title: '任务类型', dataIndex: 'taskType', width: 130, render: v => <Tag color={v === '数据生成' ? 'blue' : 'purple'}>{v}</Tag> },
     { title: '状态', dataIndex: 'status', width: 100, render: v => <Badge status={statusMap[v]} text={v}/> },
     { title: '开始时间', dataIndex: 'startTime', width: 185, render: formatDateTime },
@@ -258,8 +272,8 @@ function TaskLogsPage({ product }) {
     <PageHeader title={product.taskLogsLabel || '任务执行日志'} description={product.taskLogsDescription || `记录${product.name}全部任务的执行过程`}/>
     <Card className="main-card" styles={{ body: { padding: 0 } }}>
       <Flex justify="space-between" align="center" className="toolbar"><Space>
-        <Select value={statusFilter} onChange={setStatusFilter} style={{ width: 130 }} options={[{ label: '全部状态', value: 'all' }, { label: '运行中', value: '运行中' }, { label: '已完成', value: '已完成' }, { label: '失败', value: '失败' }, { label: '排队中', value: '排队中' }]} />
-        <Select value={modalityFilter} onChange={setModalityFilter} style={{width:160}} options={moduleOptions.map(value=>({label:value==='全部'?`全部${product.moduleLabel}`:value,value}))}/>
+        <Select value={statusFilter} onChange={setStatusFilter} style={{ width: 130 }} options={[{ label: '全部状态', value: 'all' }, ...(product.taskStatuses || ['运行中','已完成','失败','排队中']).map(value => ({label:value,value}))]} />
+        {!product.hideTaskModule && <Select value={modalityFilter} onChange={setModalityFilter} style={{width:160}} options={moduleOptions.map(value=>({label:value==='全部'?`全部${product.moduleLabel}`:value,value}))}/>}
         <Select value={taskTypeFilter} onChange={setTaskTypeFilter} style={{width:170}} options={taskTypeOptions.map(value=>({label:value==='全部'?'全部任务类型':value,value}))}/>
       <Button onClick={()=>{setStatusFilter('all');setModalityFilter('全部');setTaskTypeFilter('全部');setQuery('');}}>重置</Button></Space><Input allowClear prefix={<SearchOutlined/>} placeholder="搜索任务名称、ID 或用户" value={query} onChange={e => setQuery(e.target.value)} style={{ width: 260 }} /></Flex>
       <Table resetKey={`${query}|${statusFilter}|${modalityFilter}|${taskTypeFilter}`} rowKey="id" columns={columns} dataSource={filtered} pagination={{ pageSize: 10, showTotal: t => `共 ${t} 条` }} scroll={{ x: 1000 }} />
@@ -392,7 +406,7 @@ function AdminApp() {
 
   const renderPage = () => {
     switch (activeView) {
-      case 'logs-operation': return <UnifiedOperationLogs key={productKey} product={product} records={productKey === 'intelligent_assistant' ? interactionRecords : operationLogsForProduct(product)}/>;
+      case 'logs-operation': return <UnifiedOperationLogs key={productKey} product={product} records={productKey === 'intelligent_assistant' ? interactionRecords : productKey === 'intelligent_assistant_chat' ? assistantChatRecords : operationLogsForProduct(product)}/>;
       case 'logs-task': return productKey === 'multimodal_tools' ? <MultimodalTaskLogs/> : productKey === 'data_intelligence' ? <ConversationRecordsPage/> : <TaskLogsPage key={productKey} product={product}/>;
       case 'users': return <UnifiedUsers key={productKey} product={product} seeds={mockUsers}/>;
       case 'mm-res': return <MultimodalResources/>;
