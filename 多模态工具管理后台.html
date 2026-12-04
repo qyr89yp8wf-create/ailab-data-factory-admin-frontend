@@ -297,14 +297,6 @@ var AI_IMGS=[
  {t:'无人机配送入库',c:'分拣配送',u:'inhabitant',gen:121,date:'2026-08-29 17:03:41',fv:30,dl:78,ok:true,tag:'概念'},
  {t:'物流园区鸟瞰',c:'仓储仓库',u:'inhabitant',gen:205,date:'2026-09-01 13:26:19',fv:59,dl:121,ok:true,tag:'航拍'}
 ];
-var LIB_IMGS=[
- {t:'仓库内景素材包',c:'仓储仓库',u:'inhabitant',gen:68,date:'2026-08-11 10:12:33',fv:12,dl:45,ok:true,tag:'素材'},
- {t:'集装箱特写素材',c:'集装箱',u:'集装箱组',gen:79,date:'2026-08-13 14:25:08',fv:19,dl:52,ok:true,tag:'素材'},
- {t:'港口码头组图',c:'港口码头',u:'港口调度',gen:57,date:'2026-08-16 09:40:52',fv:11,dl:38,ok:true,tag:'素材'},
- {t:'冷链运输场景包',c:'冷链物流',u:'冷链项目组',gen:46,date:'2026-08-19 15:08:21',fv:9,dl:30,ok:true,tag:'素材'},
- {t:'分拣流水线素材',c:'分拣配送',u:'inhabitant',gen:63,date:'2026-08-22 11:33:47',fv:14,dl:41,ok:false,tag:'素材'},
- {t:'质检场景素材',c:'质检场景',u:'质检专员',gen:39,date:'2026-08-26 10:17:05',fv:7,dl:24,ok:true,tag:'素材'}
-];
 var GENLOG=[
  {u:'inhabitant',p:'13999999999',way:'对话生图',m:'Qwen-Image',prompt:'现代化物流仓库内部，自动化分拣线正在运行，清晨光线，写实风格',sz:'1024×1024',t:'2026-09-09 18:12:52',cost:'1分57秒',st:'成功',id:'01M20D2F8WNF4G5E73M6ZMS64'},
  {u:'物流视觉组',p:'13800138000',way:'对话生图',m:'Qwen-Image',prompt:'集装箱堆场，夕阳，港口起重机，电影感光影',sz:'1024×1024',t:'2026-09-09 18:09:20',cost:'24秒',st:'成功',id:'01M207WP8Z18YX1JX7A4VBF9KC'},
@@ -581,7 +573,7 @@ function openAddApiDialog(c){
 }
 var PAL=['#5B8DEF','#7BC9A6','#F0A35E','#A78BFA','#E88BB0','#5FB8C9'];
 function ph(k){var s=0;for(var i=0;i<k.length;i++)s+=k.charCodeAt(i);return PAL[s%PAL.length];}
-/* ===== 官方资源管理（模型/AI图片/设计图库 合并） ===== */
+/* ===== 官方资源管理（模型/AI图片 合并） ===== */
 var WF_MODELS=[
  {n:'仓储仓库写实',t:'Workflow',c:'仓储仓库',u:'管理员',d:37,r:12,ok:true,date:'2026-07-12 10:20:33'},
  {n:'集装箱特写',t:'Workflow',c:'集装箱',u:'管理员',d:26,r:4,ok:true,date:'2026-07-15 14:02:51'},
@@ -599,7 +591,6 @@ function renderRes(c){
   c.innerHTML='<div class="rtabs" id="resTabs">'+
     '<button class="active" data-rs="m">模型管理</button>'+
     '<button data-rs="ai">AI图片管理</button>'+
-    '<button data-rs="lib">设计图库管理</button>'+
   '</div><div id="resBody"></div>';
   document.querySelectorAll('#resTabs button').forEach(function(b){
     b.onclick=function(){
@@ -629,8 +620,7 @@ function renderResBody(c){
     renderResMBody(c);
   }else if(RES_SUB==='ai'){
     renderImgs(body,AI_IMGS,'AI图片');
-  }else{
-    renderImgs(body,LIB_IMGS,'设计图库');
+
   }
 }
 function renderResMBody(c){
@@ -846,7 +836,7 @@ function renderUsers(c,pg){
 function renderCats(c){
   var rows=CATS.map(function(x,i){
     var mc=MODELS.filter(function(m){return m.c===x;}).length;
-    var ai=AI_IMGS.filter(function(m){return m.c===x;}).length+LIB_IMGS.filter(function(m){return m.c===x;}).length;
+    var ai=AI_IMGS.filter(function(m){return m.c===x;}).length;
     return '<tr><td><div style="display:flex;align-items:center;gap:10px;"><div class="ph" style="width:34px;height:34px;border-radius:8px;background:'+ph(x)+';"></div><b>'+x+'</b></div></td>'+
     '<td><span class="tag blue">模型</span> <span class="tag">AI图片</span> <span class="tag">设计图片</span></td>'+
     '<td>'+mc+'</td><td>'+ai+'</td><td>'+esc(String(i+1))+'</td><td><span class="tag green">启用</span></td>'+

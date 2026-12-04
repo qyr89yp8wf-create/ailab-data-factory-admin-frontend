@@ -26,7 +26,7 @@ export const interactionRecords = [
   user: '张三', actionType, target, detail, result, ip: '未记录',
 }));
 
-// 用户对话端的独立操作记录，与研发配置操作分开管理。
+// 用户对话端操作示例，汇总时保留所属端。
 export const assistantChatRecords = [
   ['10:28:05', '张伟', '发送消息', '会话：近八周价格趋势', '发送问题：用折线图展示近八周价格趋势。'],
   ['10:27:30', '张伟', '新建会话', '会话：近八周价格趋势', '创建新的客服对话。'],
@@ -45,3 +45,8 @@ export const assistantChatRecords = [
 ].map(([time, user, actionType, target, detail, result = '成功'], index) => ({
   id: `CHAT-LOG-${index + 1}`, time: `2026-12-02 ${time}`, user, actionType, target, detail, result, ip: '未记录',
 }));
+
+export const assistantOperationRecords = [
+  ...interactionRecords.map(record => ({ ...record, client: '研发端' })),
+  ...assistantChatRecords.map(record => ({ ...record, client: '对话端' })),
+];

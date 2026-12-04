@@ -23,7 +23,7 @@ import ConversationRecordsPage from './ConversationRecordsPage';
 import Table from './AdminTable';
 import UnifiedUsers from './UnifiedUsers';
 import UnifiedOperationLogs from './UnifiedOperationLogs';
-import { interactionRecords, assistantChatRecords } from './interactionRecords';
+import { assistantOperationRecords } from './interactionRecords';
 import MultimodalTaskLogs from './MultimodalTaskLogs';
 import MultimodalResources from './MultimodalResources';
 import MultimodalAdminPage from './MultimodalAdminPage';
@@ -81,31 +81,25 @@ const PRODUCT_DEFINITIONS = {
     ],
   },
   intelligent_assistant: {
-    key: 'intelligent_assistant', name: '智能助手 · 研发配置端', moduleLabel: '业务模块',
+    key: 'intelligent_assistant', name: '智能助手', moduleLabel: '业务模块',
     supportsTaskLogs: false,
-    runtimeModules: ['组件工作台', '风格主题', '模型接入', '模型画像', '路由策略', '联合调试', '交互数据分析', '路由数据分析', '产品与接入'],
-    runtimeTaskTypes: ['交互执行', '路由调度', '联合调试'],
+    runtimeModules: ['组件工作台', '风格主题', '模型接入', '模型画像', '路由策略', '联合调试', '交互数据分析', '路由数据分析', '产品与接入', '在线对话', '历史会话', '账号'],
+    runtimeTaskTypes: ['交互执行', '路由调度', '联合调试', '发送消息', '交互组件提交'],
     permissions: [
-      { value: 'home', label: '首页', group: '基础功能', description: '查看智能交互平台首页。' },
-      { value: 'component_workspace', label: '组件工作台', group: '智能交互', description: '创建、编辑和管理交互组件。' },
-      { value: 'style_themes', label: '风格主题', group: '智能交互', description: '配置、导入和管理组件风格主题。' },
-      { value: 'model_access', label: '模型接入', group: '模型路由', description: '接入和管理可用模型服务。' },
-      { value: 'model_profiles', label: '模型画像', group: '模型路由', description: '查看和维护模型能力画像。' },
-      { value: 'routing_policies', label: '路由策略', group: '模型路由', description: '配置和管理模型路由策略。' },
-      { value: 'joint_debugging', label: '联合调试', group: '调试与分析', description: '执行交互组件与模型路由的联合调试。' },
-      { value: 'interaction_analytics', label: '交互数据分析', group: '调试与分析', description: '查看和分析交互数据。' },
-      { value: 'routing_analytics', label: '路由数据分析', group: '调试与分析', description: '查看和分析模型路由数据。' },
-      { value: 'product_access', label: '产品与接入', group: '产品与接入', description: '管理产品配置及接入信息。' },
-    ],
-  },
-  intelligent_assistant_chat: {
-    key: 'intelligent_assistant_chat', name: '智能助手 · 用户对话端', moduleLabel: '业务模块',
-    supportsTaskLogs: false,
-    runtimeModules: ['在线对话', '历史会话', '账号'],
-    runtimeTaskTypes: ['发送消息', '交互组件提交'],
-    permissions: [
-      { value: 'chat', label: '在线对话', description: '发起对话、发送消息、选择回答模式并使用交互组件。' },
-      { value: 'chat_history', label: '历史会话', description: '查看、搜索、重命名、置顶、删除和导出自己的历史会话。' },
+      { value: 'dev_access', label: '研发端', group: '研发端', endpointAccess: true, description: '允许访问研发配置端。' },
+      { value: 'home', label: '首页', group: '研发端', description: '查看智能交互平台首页。' },
+      { value: 'component_workspace', label: '组件工作台', group: '研发端', description: '创建、编辑和管理交互组件。' },
+      { value: 'style_themes', label: '风格主题', group: '研发端', description: '配置、导入和管理组件风格主题。' },
+      { value: 'model_access', label: '模型接入', group: '研发端', description: '接入和管理可用模型服务。' },
+      { value: 'model_profiles', label: '模型画像', group: '研发端', description: '查看和维护模型能力画像。' },
+      { value: 'routing_policies', label: '路由策略', group: '研发端', description: '配置和管理模型路由策略。' },
+      { value: 'joint_debugging', label: '联合调试', group: '研发端', description: '执行交互组件与模型路由的联合调试。' },
+      { value: 'interaction_analytics', label: '交互数据分析', group: '研发端', description: '查看和分析交互数据。' },
+      { value: 'routing_analytics', label: '路由数据分析', group: '研发端', description: '查看和分析模型路由数据。' },
+      { value: 'product_access', label: '产品与接入', group: '研发端', description: '管理产品配置及接入信息。' },
+      { value: 'chat_access', label: '对话端', group: '对话端', endpointAccess: true, description: '允许访问用户对话端。' },
+      { value: 'chat', label: '在线对话', group: '对话端', description: '发起对话、发送消息、选择回答模式并使用交互组件。' },
+      { value: 'chat_history', label: '历史会话', group: '对话端', description: '查看、搜索、重命名、置顶、删除和导出自己的历史会话。' },
     ],
   },
   multimodal_tools: {
@@ -394,10 +388,10 @@ function AdminApp() {
       { key: 'logs-operation', icon: <FileTextOutlined/>, label: '用户操作日志' },
       ...(supportsTaskLogs ? [{ key: 'logs-task', icon: <PlayCircleOutlined/>, label: product.taskLogsLabel || '任务执行日志' }] : []),
     ]},
-    { key: 'users', icon: <TeamOutlined/>, label: '用户管理' },
+    { key: 'users', icon: <TeamOutlined/>, label: productKey === 'intelligent_assistant' ? '用户权限管理' : '用户管理' },
   ];
 
-  const nameMap = { 'mm-res': '官方资源管理', 'mm-api': 'API 配置管理', 'logs-operation': '用户操作日志', 'logs-task': product.taskLogsLabel || '任务执行日志', users: '用户管理' };
+  const nameMap = { 'mm-res': '官方资源管理', 'mm-api': 'API 配置管理', 'logs-operation': '用户操作日志', 'logs-task': product.taskLogsLabel || '任务执行日志', users: productKey === 'intelligent_assistant' ? '用户权限管理' : '用户管理' };
   const parentMap = { 'logs-operation': '日志中心', 'logs-task': '日志中心' };
 
   const breadcrumbItems = [{ title: '后台管理系统', onClick: () => setView('logs-operation') }, { title: product.name }];
@@ -406,7 +400,7 @@ function AdminApp() {
 
   const renderPage = () => {
     switch (activeView) {
-      case 'logs-operation': return <UnifiedOperationLogs key={productKey} product={product} records={productKey === 'intelligent_assistant' ? interactionRecords : productKey === 'intelligent_assistant_chat' ? assistantChatRecords : operationLogsForProduct(product)}/>;
+      case 'logs-operation': return <UnifiedOperationLogs key={productKey} product={product} records={productKey === 'intelligent_assistant' ? assistantOperationRecords : operationLogsForProduct(product)}/>;
       case 'logs-task': return productKey === 'multimodal_tools' ? <MultimodalTaskLogs/> : productKey === 'data_intelligence' ? <ConversationRecordsPage/> : <TaskLogsPage key={productKey} product={product}/>;
       case 'users': return <UnifiedUsers key={productKey} product={product} seeds={mockUsers}/>;
       case 'mm-res': return <MultimodalResources/>;
